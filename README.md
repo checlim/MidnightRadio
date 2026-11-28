@@ -17,7 +17,7 @@ Two promises guide the design:
 
 The planned live demo will ship pre-rendered public-domain Gothic fiction (*The Tell-Tale Heart*, *The Fall of the House of Usher*, *Dracula*), so listeners can tune in without triggering any generation. The live site will only play these pre-rendered episodes; generating new ones happens on a local machine.
 
-> **Status: early development.** Built and tested so far: the monorepo, the Script schema, SQLite migrations, the job queue, the worker process, the spend ledger, the generation-route guard, EPUB ingestion (chapters, scene breaks, part splitting, text normaliser), the bundled demo books, casting (character extraction, voice assignment, adding characters and editing voices) and the TTS provider interface with WAV validation, the atomic render cache, per-line rendering with retries and a pre-render plan, and local speech synthesis with Qwen3-TTS (the local audio service, its Apple Silicon backend and a 34-voice catalogue designed with VoiceDesign). Not wired up yet: the worker has no job handlers, and no route or paid call uses the guard or ledger. Not built yet: the sound library and its generation tool, adaptation, validation, mixing, the radio player and the deployment. See [`tasks.md`](.kiro/specs/midnight-radio/tasks.md) for progress.
+> **Status:** the whole flow works end to end: upload an EPUB, cast it with a designed voice per character, adapt each chapter, add sound design, render speech, mix and master, and play it on the valve radio. *Dracula* Chapters I and II are live at <https://midnightradio.duckdns.org>. See [`tasks.md`](.kiro/specs/midnight-radio/tasks.md) for progress.
 
 ## How it works
 
@@ -110,6 +110,22 @@ The spend ledger (`packages/db/src/budget.ts`) is built for every LLM call and T
 - **Settling:** usage the provider doesn't report is recorded as the full reserved amount. Usage above the reservation is recorded and counts toward the cap, so later calls are refused.
 - **Estimates:** LLM input tokens are an estimate, so a single call can go over by its estimation error.
 
+## Deployment
+The live site is one server running the app from a git checkout, with no container: systemd runs `pnpm studio --prod`, and nginx terminates HTTPS (a Let's Encrypt certificate) and proxies to it. `pnpm studio --prod` builds the web app once, then runs the web app and the worker as two processes with the same absolute `DATA_DIR`. If either stops, it stops the other, and on SIGTERM it stops both, so systemd sees one service.
+- **Server:** Node 24, pnpm (via Corepack), git and ffmpeg with ffprobe (the live server has FFmpeg 4.4.2; `packages/mix/src/test-support/run-ffmpeg44.sh` runs the mix tests against that version). No audio model runs here: speech and voice design go to `LOCAL_AUDIO_URL` (the Kaggle server) and sound effects to `SFX_SERVICE_URL`, both over https with a token.
+- **`.env`** in the checkout: `LLM_API_KEY` and `LLM_MODEL`, `LOCAL_AUDIO_URL`/`LOCAL_AUDIO_TOKEN`, `SFX_SERVICE_URL`/`SFX_SERVICE_TOKEN`, the daily caps, `DATA_DIR`, a long random `UPLOAD_PASSKEY` (`openssl rand -hex 24`), and `CLIENT_IP_HEADER` (below). Keep `music-candidates/` on the server.
+- **systemd:** a service whose working directory is the checkout, running `pnpm studio --prod`, restarted on failure and started at boot. For example:
+  ```ini
+  [Service]
+  WorkingDirectory=/path/to/MidnightRadio
+  ExecStart=/usr/bin/env pnpm studio --prod
+  Restart=on-failure
+  [Install]
+  WantedBy=multi-user.target
+  ```
+- **nginx:** proxy the site to `http://127.0.0.1:3000` and redirect plain http to https. Allow EPUB uploads with `client_max_body_size 20m;`. Pass the client's address in a header the client cannot forge, `proxy_set_header X-Real-IP $remote_addr;`, and set `CLIENT_IP_HEADER=x-real-ip`. Without it, every visitor shares one rate limit and one passkey lockout, so a few wrong guesses from anyone lock out everyone. Keep port 3000 closed to the outside, so nobody can reach the app without nginx and send a forged header.
+- **Data:** everything the site needs lives in `DATA_DIR`: the SQLite database, uploads, each book's voices, the render cache, the sound library and the published episodes (`broadcast/`, served at `/broadcast/`). Back up that folder.
+- **Update:** `git pull`, `pnpm install`, then restart the service. Database migrations run on start, and published episodes stay in `DATA_DIR`.
 ## Testing
 
 Tests use [Vitest](https://vitest.dev) and [`fast-check`](https://fast-check.dev) property-based tests. Current property suites cover:
