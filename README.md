@@ -35,6 +35,10 @@ EPUB ─▶ Ingest ─▶ Cast + voices ─▶ Sound library ─▶ Adapt ─▶
 | **Render** | Clone each line's voice with Qwen3-TTS from its reference clip, on a remote GPU or this machine. Output goes into a content-addressed WAV cache with atomic writes, so unchanged lines are never rendered twice. Long lines are rendered in parts and joined. |
 | **Mix + master** | Use ffmpeg to assemble scenes, duck ambience under speech, derive a Vintage AM variant, and master both to −16 LUFS. Output is MP3 with WebVTT captions. |
 | **Verify** | Before an episode goes on air, both MP3s must decode completely, match the timeline's length, and meet the loudness and true-peak targets, with a caption for every line. Each episode is a new revision with a report of every sound it uses (hash, licence, source), and the previous one stays on air until it passes. |
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Architecture: the browser reaches nginx over HTTPS, which proxies to the Next.js web app on one server. The web app and the worker run under systemd and share one data folder (SQLite with the job queue, uploads, voices, the render cache, the sound library and published episodes). The worker runs the pipeline and calls the LLM API, the Qwen3-TTS speech server and the sound-effect server, each on any host that implements its API. Development uses Kiro specs, steering, a hook, the sfx-library MCP server, the script-auditor agent and tests." width="100%">
+</p>
+
 Full details are in [`design.md`](.kiro/specs/midnight-radio/design.md).
 ## Repository layout
 ```

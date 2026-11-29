@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="t d">
+  <title id="t">Midnight Radio architecture</title>
+  <desc id="d">A browser reaches nginx over HTTPS, which proxies to the Next.js web app on one server. The web app and the worker run under systemd and share one data folder with the SQLite database, which also carries the job queue. The worker runs the pipeline (ingest, cast and voices, sound library, adapt and validate, render, mix and master, verify and publish) and calls an LLM API, a Qwen3-TTS speech server and a sound-effect server, which can run on any host that implements their APIs. Development uses Kiro specs, steering, a hook, the sfx-library MCP server, the script-auditor agent and property-based tests.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e8b15a"/>
+    </marker>
+    <style>
+      text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #f3e6cf; }
+      .h { font-size: 17px; font-weight: 700; fill: #ffd08a; }
+      .s { font-size: 13px; }
+      .m { font-size: 12px; fill: #d9c6a6; }
+      .p { font-size: 12px; font-weight: 700; fill: #ffd08a; }
+      .lbl { font-size: 11.5px; fill: #e8b15a; }
+      .box { fill: #2a1e16; stroke: #b07a3a; stroke-width: 1.5; }
+      .zone { fill: #1f1611; stroke: #7a5530; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .ext { fill: #22262b; stroke: #6f8396; stroke-width: 1.5; }
+      .data { fill: #1d2419; stroke: #7f9a5a; stroke-width: 1.5; }
+      .step { fill: #3a2a1d; stroke: #c48a43; stroke-width: 1.2; }
+      .ln { stroke: #e8b15a; stroke-width: 1.6; fill: none; }
+      .dash { stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="820" rx="18" fill="#17110d"/>
+  <text x="30" y="46" style="font-size:24px;font-weight:700;fill:#ffd08a">Midnight Radio · architecture</text>
+  <text x="30" y="68" class="m">EPUB in, radio drama out: one server, two processes, one data folder; the audio models run wherever you host them</text>
+
+  <!-- Browser -->
+  <rect class="box" x="30" y="100" width="220" height="150" rx="10"/>
+  <text x="46" y="128" class="h">Browser</text>
+  <text x="46" y="154" class="s">Valve-radio player</text>
+  <text x="46" y="174" class="s">Studio: upload, chapters,</text>
+  <text x="46" y="192" class="s">per-stage progress</text>
+  <text x="46" y="216" class="m">Web Audio · WebVTT captions</text>
+  <text x="46" y="234" class="m">judge passkey for the studio</text>
+
+  <!-- nginx -->
+  <rect class="box" x="290" y="120" width="160" height="110" rx="10"/>
+  <text x="306" y="148" class="h">nginx</text>
+  <text x="306" y="172" class="s">HTTPS</text>
+  <text x="306" y="190" class="s">(Let's Encrypt)</text>
+  <text x="306" y="214" class="m">proxy to 127.0.0.1:3000</text>
+  <line class="ln" x1="250" y1="175" x2="286" y2="175" marker-end="url(#a)"/>
+
+  <!-- Server zone -->
+  <rect class="zone" x="466" y="88" width="704" height="482" rx="14"/>
+  <text x="482" y="110" class="lbl">One server · systemd runs pnpm studio --prod · the web app queues jobs in SQLite, the worker claims them</text>
+
+  <!-- apps/web -->
+  <rect class="box" x="500" y="124" width="290" height="132" rx="10"/>
+  <text x="516" y="150" class="h">apps/web <tspan class="m">(Next.js)</tspan></text>
+  <text x="516" y="174" class="s">Player and studio pages</text>
+  <text x="516" y="193" class="s">API: upload, generate, sound design,</text>
+  <text x="516" y="211" class="s">cancel, book progress</text>
+  <text x="516" y="236" class="m">serves /broadcast/ (episodes, stations)</text>
+  <line class="ln" x1="450" y1="175" x2="496" y2="175" marker-end="url(#a)"/>
+
+  <!-- apps/worker -->
+  <rect class="box" x="840" y="124" width="310" height="132" rx="10"/>
+  <text x="856" y="150" class="h">apps/worker</text>
+  <text x="856" y="174" class="s">Job queue: leases, heartbeats,</text>
+  <text x="856" y="193" class="s">cancellation, resume after a crash</text>
+  <text x="856" y="211" class="s">Jobs: episode, sound-design remix</text>
+  <text x="856" y="236" class="m">budget ledger on every LLM and TTS call</text>
+
+  <!-- Pipeline -->
+  <text x="500" y="290" class="lbl">Worker pipeline · each stage resumable, progress reported per stage</text>
+  <g>
+    <rect class="step" x="500" y="302" width="84" height="58" rx="7"/>
+    <text x="510" y="326" class="p">Ingest</text>
+    <text x="510" y="345" class="m">EPUB text</text>
+
+    <rect class="step" x="592" y="302" width="84" height="58" rx="7"/>
+    <text x="602" y="326" class="p">Cast +</text>
+    <text x="602" y="345" class="p">voices</text>
+
+    <rect class="step" x="684" y="302" width="84" height="58" rx="7"/>
+    <text x="694" y="326" class="p">Sound</text>
+    <text x="694" y="345" class="p">library</text>
+
+    <rect class="step" x="776" y="302" width="84" height="58" rx="7"/>
+    <text x="786" y="326" class="p">Adapt +</text>
+    <text x="786" y="345" class="p">validate</text>
+
+    <rect class="step" x="868" y="302" width="84" height="58" rx="7"/>
+    <text x="878" y="326" class="p">Render</text>
+    <text x="878" y="345" class="m">TTS cache</text>
+
+    <rect class="step" x="960" y="302" width="84" height="58" rx="7"/>
+    <text x="970" y="326" class="p">Mix +</text>
+    <text x="970" y="345" class="p">master</text>
+
+    <rect class="step" x="1052" y="302" width="98" height="58" rx="7"/>
+    <text x="1062" y="326" class="p">Verify +</text>
+    <text x="1062" y="345" class="p">publish</text>
+  </g>
+  <g class="ln">
+    <line x1="584" y1="331" x2="590" y2="331" marker-end="url(#a)"/>
+    <line x1="676" y1="331" x2="682" y2="331" marker-end="url(#a)"/>
+    <line x1="768" y1="331" x2="774" y2="331" marker-end="url(#a)"/>
+    <line x1="860" y1="331" x2="866" y2="331" marker-end="url(#a)"/>
+    <line x1="952" y1="331" x2="958" y2="331" marker-end="url(#a)"/>
+    <line x1="1044" y1="331" x2="1050" y2="331" marker-end="url(#a)"/>
+  </g>
+  <line class="ln" x1="995" y1="256" x2="995" y2="298" marker-end="url(#a)"/>
+  <text x="1002" y="278" class="m">runs</text>
+  <text x="966" y="376" class="m">ffmpeg</text>
+
+  <!-- DATA_DIR -->
+  <rect class="data" x="500" y="400" width="650" height="152" rx="10"/>
+  <text x="516" y="426" class="h" style="fill:#c9e09a">DATA_DIR <tspan class="m">(backed up)</tspan></text>
+  <text x="516" y="452" class="s">SQLite: books, Cast, Scripts and revisions, job queue and per-stage progress, spend ledger</text>
+  <text x="516" y="474" class="s">uploads/ (EPUBs) · voices/ (each book's designed voices) · render-cache/ (speech WAVs)</text>
+  <text x="516" y="496" class="s">sfx-library/ (generated takes, versioned snapshots; a job keeps its snapshot)</text>
+  <text x="516" y="518" class="s">broadcast/ (stations.json; episodes/&lt;station&gt;/r1, r2… with report.json)</text>
+  <text x="516" y="540" class="m">an episode goes on air only after its files pass every check; the previous revision stays until then</text>
+
+  <!-- web and worker to data -->
+  <path class="ln" d="M500,236 L484,236 L484,470 L496,470" marker-end="url(#a)"/>
+  <path class="ln" d="M1150,236 L1162,236 L1162,470 L1154,470" marker-end="url(#a)"/>
+  <line class="ln" x1="1110" y1="360" x2="1110" y2="396" marker-end="url(#a)"/>
+
+  <!-- External services -->
+  <text x="480" y="796" class="lbl">Model services: any host that implements the API, over https with a token (plain http only on this machine)</text>
+  <rect class="ext" x="480" y="620" width="210" height="150" rx="10"/>
+  <text x="496" y="648" class="h" style="fill:#bcd2e6">LLM API</text>
+  <text x="496" y="672" class="s">OpenAI-compatible</text>
+  <text x="496" y="692" class="m">casting, voice descriptions,</text>
+  <text x="496" y="709" class="m">adaptation with repair,</text>
+  <text x="496" y="726" class="m">sound-design pass</text>
+
+  <rect class="ext" x="720" y="620" width="215" height="150" rx="10"/>
+  <text x="736" y="648" class="h" style="fill:#bcd2e6">Speech server</text>
+  <text x="736" y="672" class="s">Qwen3-TTS 1.7B</text>
+  <text x="736" y="692" class="m">voice clone (every line)</text>
+  <text x="736" y="709" class="m">VoiceDesign (reference clips)</text>
+  <text x="736" y="726" class="m">any host; holds no voices</text>
+
+  <rect class="ext" x="965" y="620" width="205" height="150" rx="10"/>
+  <text x="981" y="648" class="h" style="fill:#bcd2e6">Sound-effect server</text>
+  <text x="981" y="672" class="s">MOSS-SoundEffect</text>
+  <text x="981" y="692" class="m">foley takes for the library</text>
+  <text x="981" y="709" class="m">Idempotency-Key per take</text>
+  <text x="981" y="726" class="m">any host; music is CC0 files</text>
+
+  <!-- pipeline to services -->
+  <g class="ln dash">
+    <line x1="585" y1="570" x2="585" y2="616" marker-end="url(#a)"/>
+    <line x1="827" y1="570" x2="827" y2="616" marker-end="url(#a)"/>
+    <line x1="1067" y1="570" x2="1067" y2="616" marker-end="url(#a)"/>
+  </g>
+  <text x="593" y="598" class="m">cast, adapt, sound design</text>
+  <text x="835" y="598" class="m">voices, render</text>
+  <text x="1075" y="598" class="m">sound library</text>
+
+  <!-- Kiro -->
+  <rect class="zone" x="30" y="300" width="420" height="470" rx="14"/>
+  <text x="46" y="324" class="lbl">Built with Kiro (development, not deployed)</text>
+  <rect class="box" x="50" y="340" width="380" height="58" rx="9"/>
+  <text x="66" y="364" class="p">Specs</text>
+  <text x="66" y="383" class="m">EARS requirements → design → requirement-traced tasks</text>
+  <rect class="box" x="50" y="408" width="380" height="58" rx="9"/>
+  <text x="66" y="432" class="p">Steering</text>
+  <text x="66" y="451" class="m">product.md · tech.md · radio-voice.md (the adapter's style guide)</text>
+  <rect class="box" x="50" y="476" width="380" height="58" rx="9"/>
+  <text x="66" y="500" class="p">Hook</text>
+  <text x="66" y="519" class="m">save schema.ts → regenerate JSON Schema, run core tests</text>
+  <rect class="box" x="50" y="544" width="380" height="58" rx="9"/>
+  <text x="66" y="568" class="p">MCP server: sfx-library</text>
+  <text x="66" y="587" class="m">search, details, music cues, Script sound audit</text>
+  <rect class="box" x="50" y="612" width="380" height="58" rx="9"/>
+  <text x="66" y="636" class="p">Custom agent: script-auditor</text>
+  <text x="66" y="655" class="m">audits a Script's sounds with the MCP tools, read-only</text>
+  <rect class="box" x="50" y="680" width="380" height="72" rx="9"/>
+  <text x="66" y="704" class="p">Tests</text>
+  <text x="66" y="723" class="m">fast-check properties, Playwright, real-process concurrency;</text>
+  <text x="66" y="740" class="m">offline stand-ins only, never a paid API</text>
+</svg>
