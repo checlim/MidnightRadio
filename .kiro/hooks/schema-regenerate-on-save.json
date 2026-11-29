@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Regenerate Script JSON Schema and test core",
+      "trigger": "PostFileSave",
+      "description": "When packages/core/src/schema.ts is saved, regenerate the Script JSON Schema and run the core unit and property-based tests, so a schema edit cannot leave the generated schema stale or break the invariants.",
+      "matcher": "packages/core/src/schema\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "pnpm -C packages/core schema:generate && pnpm -C packages/core test",
+        "timeout": 180
+      }
+    }
+  ]
+}
